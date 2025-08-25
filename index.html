@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>دردشة شبيهة بالواتساب - واجهة كاملة HTML/CSS/JS</title>
+  <meta name="theme-color" content="#128C7E"/>
+  <style>
+    /* Reset + Variables */
+    *, *::before, *::after { box-sizing: border-box; }
+    :root {
+      --bg:#0b141a;            /* app bg */
+      --panel:#111b21;         /* panels */
+      --panel-2:#202c33;       /* header, input */
+      --text:#d1d7db;          /* base text */
+      --sub:#8696a0;           /* secondary */
+      --me:#005c4b;            /* my bubble */
+      --me-2:#025144;
+      --them:#1f2c34;          /* other bubble */
+      --accent:#25d366;        /* send btn */
+      --accent-2:#128C7E;      /* header */
+      --border:#23323a;        /* borders */
+      --unread:#25d366;        /* badge */
+      --hover:rgba(255,255,255,0.06);
+      --scroll:#33444d;
+    }
+    :root.light{
+      --bg:#f0f2f5; --panel:#fff; --panel-2:#f0f2f5; --text:#111; --sub:#667;
+      --me:#d9fdd3; --me-2:#c3f7bb; --them:#fff; --accent:#128C7E; --accent-2:#128C7E; --border:#e5e7eb; --hover:#f5f7f9; --scroll:#c7d2da;
+    }
+    html, body { height:100%; }
+    body { margin:0; background:var(--bg); color:var(--text); font: 14px/1.4 system-ui, -apple-system, Segoe UI, Roboto, "Noto Naskh Arabic UI", Tahoma, Arial; }
+
+    /* App Layout */
+    .app { display:grid; grid-template-columns: 380px 1fr; height: 100vh; }
+    @media (max-width: 1024px){ .app { grid-template-columns: 100%; } .sidebar { display:none; } .app.show-sidebar .sidebar{ display:block; position:fixed; inset:0; z-index:20; } }
+
+    .sidebar { background:var(--panel); border-inline-end:1px solid var(--border); display:flex; flex-direction:column; }
+    .side-header { background:var(--panel-2); padding:12px; display:flex; align-items:center; gap:10px; border-bottom:1px solid var(--border); }
+    .avatar { width:36px; height:36px; border-radius:50%; background:#ccc; flex:0 0 auto; overflow:hidden; }
+    .avatar img{ width:100%; height:100%; object-fit:cover; }
+    .search { padding:10px; border-bottom:1px solid var(--border); }
+    .search input { width:100%; padding:10px 12px; border-radius:18px; border:1px solid var(--border); background:var(--panel); color:var(--text); outline:none; }
+
+    .chat-list { overflow:auto; flex:1; }
+    .chat-item { display:grid; grid-template-columns: 56px 1fr auto; align-items:center; gap:12px; padding:10px 14px; border-bottom:1px solid var(--border); cursor:pointer; }
+    .chat-item:hover { background:var(--hover); }
+    .chat-info { min-width:0; }
+    .chat-title { display:flex; justify-content:space-between; gap:8px; }
+    .chat-title b { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .chat-preview { color:var(--sub); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .badge { background:var(--unread); color:#fff; min-width:18px; height:18px; padding:0 6px; border-radius:9px; display:inline-flex; align-items:center; justify-content:center; font-size:11px; }
+
+    .side-footer { padding:10px; display:flex; gap:8px; border-top:1px solid var(--border); }
+    .btn { padding:10px 12px; border-radius:10px; background:var(--panel-2); color:var(--text); border:1px solid var(--border); cursor:pointer; }
+    .btn:hover{ filter:brightness(1.05); }
+
+    /* Chat Area */
+    .chat { display:flex; flex-direction:column; height:100%; }
+    .chat-header { background:var(--panel-2); padding:10px 14px; display:flex; align-items:center; gap:12px; border-bottom:1px solid var(--border); }
+    .chat-header .title { font-weight:600; }
+    .chat-header .sub { font-size:12px; color:var(--sub); }
+    .header-actions { margin-inline-start:auto; display:flex; gap:8px; }
+    .icon-btn { width:36px; height:36px; border-radius:50%; display:inline-grid; place-items:center; border:1px solid var(--border); background:var(--panel); cursor:pointer; }
+
+    .messages { flex:1; background:linear-gradient(0deg, rgba(0,0,0,0.04), rgba(0,0,0,0.04)), url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400"><rect width="400" height="400" fill="%23ffffff00"/><circle cx="100" cy="100" r="2" fill="%2325d36622"/><circle cx="200" cy="200" r="2" fill="%23128C7E22"/><circle cx="300" cy="300" r="2" fill="%2325d36622"/></svg>'); background-size: 400px 400px; overflow:auto; padding:16px 20px; }
+    .day-divider { text-align:center; margin:16px auto; color:var(--sub); font-size:12px; }
+
+    .bubble { max-width: 68ch; padding:8px 10px; border-radius:10px; margin:4px 0; position:relative; white-space:pre-wrap; word-wrap:break-word; }
+    .from-me { background:linear-gradient(180deg, var(--me), var(--me-2)); margin-inline-start:auto; border-top-right-radius:4px; }
+    .from-them { background:var(--them); margin-inline-end:auto; border-top-left-radius:4px; }
+    .meta { display:flex; gap:8px; align-items:center; justify-content:flex-end; color:var(--sub); font-size:11px; margin-top:6px; }
+    .bubble img.msg-image { max-width:260px; border-radius:10px; display:block; margin-top:6px; }
+    .msg-file { font-size:13px; padding:6px 8px; border:1px dashed var(--border); border-radius:8px; background:rgba(0,0,0,0.05); }
+
+    .typing { display:inline-flex; gap:4px; padding:6px 8px; }
+    .dot { width:6px; height:6px; border-radius:50%; background:var(--sub); opacity:.6; animation: blink 1.2s infinite; }
+    .dot:nth-child(2){ animation-delay:.2s; } .dot:nth-child(3){ animation-delay:.4s; }
+    @keyframes blink { 0%,80%,100%{ transform:translateY(0); opacity:.3 } 40%{ transform:translateY(-3px); opacity:1 } }
+
+    .composer { display:flex; gap:8px; align-items:flex-end; padding:10px; background:var(--panel-2); border-top:1px solid var(--border); }
+    .input-wrap { display:flex; gap:8px; align-items:center; background:var(--panel); border:1px solid var(--border); border-radius:20px; padding:6px 10px; flex:1; }
+    .input-wrap textarea { flex:1; resize:none; max-height:150px; min-height:22px; outline:none; background:transparent; color:var(--text); border:0; font:inherit; }
+    .send { background:var(--accent); color:#fff; border:0; border-radius:50%; width:44px; height:44px; cursor:pointer; display:grid; place-items:center; }
+
+    .emoji-picker { position:absolute; bottom:70px; inset-inline-start:14px; background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:8px; width:min(320px, 92vw); height:220px; overflow:auto; display:none; box-shadow: 0 8px 30px rgba(0,0,0,.25); }
+    .emoji-picker.open{ display:block; }
+    .emoji-grid { display:grid; grid-template-columns: repeat(10, 1fr); gap:6px; font-size:22px; }
+
+    /* Scrollbar */
+    .messages::-webkit-scrollbar, .chat-list::-webkit-scrollbar { width:10px; }
+    .messages::-webkit-scrollbar-thumb, .chat-list::-webkit-scrollbar-thumb { background:var(--scroll); border-radius:6px; }
+
+    /* Utility */
+    .hidden { display:none !important; }
+  </style>
+</head>
+<body>
+  <div class="app" id="app">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="side-header">
+        <div class="avatar"><img src="https://i.pravatar.cc/80?img=12" alt="me"></div>
+        <div>
+          <div style="font-weight:600">Somar</div>
+          <div style="font-size:12px; color:var(--sub)">متصل الآن</div>
+        </div>
+        <div class="header-actions" style="margin-inline-start:auto">
+          <button class="icon-btn" id="toggleTheme" title="تبديل النمط">🌓</button>
+          <button class="icon-btn" id="newChatBtn" title="محادثة جديدة">✚</button>
+        </div>
+      </div>
+      <div class="search">
+        <input id="search" type="search" placeholder="ابحث عن محادثة أو جهة اتصال…" />
+      </div>
+      <div class="chat-list" id="chatList"></div>
+      <div class="side-footer">
+        <button class="btn" id="exportBtn">💾 تصدير</button>
+        <button class="btn" id="importBtn">📥 استيراد</button>
+        <input id="importFile" class="hidden" type="file" accept="application/json" />
+      </div>
+    </aside>
+
+    <!-- Chat Area -->
+    <main class="chat">
+      <header class="chat-header">
+        <button class="icon-btn" id="backBtn" title="رجوع" style="display:none">⬅</button>
+        <div class="avatar"><img id="chatAvatar" src="https://i.pravatar.cc/80?img=5" alt="avatar"></div>
+        <div>
+          <div class="title" id="chatTitle">اختر محادثة</div>
+          <div class="sub" id="chatStatus">جاهز لبدء الدردشة</div>
+        </div>
+        <div class="header-actions">
+          <button class="icon-btn" id="attachBtn" title="إرفاق ملف">📎</button>
+          <input id="fileInput" type="file" class="hidden" multiple />
+        </div>
+      </header>
+
+      <section class="messages" id="messages"></section>
+
+      <div class="composer">
+        <div class="input-wrap">
+          <button class="icon-btn" id="emojiBtn" title="الرموز التعبيرية">😊</button>
+          <textarea id="composer" placeholder="اكتب رسالة" rows="1"></textarea>
+          <button class="icon-btn" id="micBtn" title="تسجيل صوتي (تجريبي)">🎤</button>
+        </div>
+        <button class="send" id="sendBtn" title="إرسال">➤</button>
+        <div class="emoji-picker" id="emojiPicker"></div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    /********************
+     * Mini WhatsApp Clone
+     * - محادثات محلية عبر localStorage
+     * - تزامن فوري بين التبويبات عبر BroadcastChannel
+     * - صور/ملفات/إيموجي، مؤشرات كتابة، بحث، ثيم فاتح/داكن
+     ********************/
+
+    const STORAGE_KEY = 'wa_clone_data_v1';
+    const THEME_KEY = 'wa_theme_v1';
+    const bc = 'BroadcastChannel' in window ? new BroadcastChannel('wa_clone_channel') : null;
+
+    const state = {
+      me: { id: 'me', name:'Somar', avatar:'https://i.pravatar.cc/80?img=12' },
+      chats: {}, // id -> { id, name, avatar, messages: [ {from, text, ts, type, fileName, fileUrl} ], unread }
+      currentId: null,
+      typingTimers: {},
+    };
+
+    // Utilities
+    const $ = s => document.querySelector(s);
+    const $$ = s => Array.from(document.querySelectorAll(s));
+    const fmtTime = ts => {
+      const d = new Date(ts);
+      return d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+    }
+
+    const save = () => localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      chats: state.chats, currentId: state.currentId
+    }));
+
+    const load = () => {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        try { const data = JSON.parse(raw); state.chats = data.chats||{}; state.currentId = data.currentId||null; }
+        catch(e){ console.warn('failed to parse storage', e); }
+      } else {
+        // Seed with sample chats
+        const now = Date.now();
+        const seed = {
+          ali: { id:'ali', name:'علي', avatar:'https://i.pravatar.cc/80?img=5', unread:1, messages:[
+            {from:'ali', type:'text', text:'أهلا! جاهز نشتغل عالبروجكت؟', ts: now-3600_000},
+            {from:'me', type:'text', text:'أكيد. بعثتلك الملفات.', ts: now-3400_000},
+            {from:'ali', type:'text', text:'تمام شكرا 🙏', ts: now-3300_000},
+          ]},
+          salam: { id:'salam', name:'سلام', avatar:'https://i.pravatar.cc/80?img=8', unread:0, messages:[
+            {from:'salam', type:'text', text:'شفت هذا التصميم؟', ts: now-7200_000},
+            {from:'salam', type:'image', fileUrl:'https://picsum.photos/seed/design/600/400', fileName:'design.png', ts: now-7190_000},
+            {from:'me', type:'text', text:'حلو كتير! 😍', ts: now-7100_000},
+          ]},
+        };
+        state.chats = seed;
+      }
+    }
+
+    const applyTheme = (name) => {
+      document.documentElement.classList.toggle('light', name === 'light');
+      localStorage.setItem(THEME_KEY, name);
+      $('meta[name="theme-color"]').setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--accent-2').trim());
+    }
+
+    const loadTheme = () => {
+      const t = localStorage.getItem(THEME_KEY) || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+      applyTheme(t);
+    }
+
+    // Rendering
+    function renderSidebar(filter=''){
+      const list = $('#chatList');
+      list.innerHTML = '';
+      const entries = Object.values(state.chats)
+        .sort((a,b)=> (b.messages.at(-1)?.ts||0) - (a.messages.at(-1)?.ts||0));
+      for (const c of entries){
+        if (filter && !c.name.toLowerCase().includes(filter.toLowerCase())) continue;
+        const last = c.messages.at(-1);
+        const item = document.createElement('div');
+        item.className = 'chat-item';
+        item.dataset.id = c.id;
+        item.innerHTML = `
+          <div class="avatar"><img src="${c.avatar}" alt="${c.name}"></div>
+          <div class="chat-info">
+            <div class="chat-title"><b>${c.name}</b><span style="color:var(--sub); font-size:12px">${last? fmtTime(last.ts): ''}</span></div>
+            <div class="chat-preview">${ last? (last.type==='text'? escapeHtml(last.text).slice(0,50) : '📎 ملف مرفق') : 'ابدأ المحادثة' }</div>
+          </div>
+          <div>${c.unread? `<span class="badge">${c.unread}</span>`:''}</div>
+        `;
+        item.addEventListener('click', ()=> openChat(c.id));
+        list.appendChild(item);
+      }
+    }
+
+    function renderMessages(){
+      const box = $('#messages');
+      box.innerHTML='';
+      if (!state.currentId){
+        box.innerHTML = `<div class="day-divider">اختر محادثة من اليسار لبدء الدردشة</div>`;
+        return;
+      }
+      const c = state.chats[state.currentId];
+      let dayStr = '';
+      for (const m of c.messages){
+        const d = new Date(m.ts).toDateString();
+        if (d !== dayStr){
+          dayStr = d;
+          const dd = document.createElement('div');
+          dd.className = 'day-divider';
+          dd.textContent = new Date(m.ts).toLocaleDateString();
+          box.appendChild(dd);
+        }
+        const b = document.createElement('div');
+        b.className = 'bubble ' + (m.from==='me' ? 'from-me' : 'from-them');
+        if (m.type==='text'){
+          b.innerHTML = linkify(escapeHtml(m.text));
+        } else if (m.type==='image'){
+          const name = m.fileName || 'image';
+          b.innerHTML = `${name ? `<div class="msg-file">🖼️ ${escapeHtml(name)}</div>`:''}<img class="msg-image" src="${m.fileUrl}" alt="${escapeHtml(name)}">`;
+        } else if (m.type==='file'){
+          const name = m.fileName || 'file';
+          b.innerHTML = `<div class="msg-file">📎 <a target="_blank" href="${m.fileUrl}">${escapeHtml(name)}</a></div>`;
+        }
+        const meta = document.createElement('div');
+        meta.className='meta';
+        meta.textContent = fmtTime(m.ts);
+        b.appendChild(meta);
+        box.appendChild(b);
+      }
+      // Scroll to bottom
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function openChat(id){
+      state.currentId = id; save();
+      const c = state.chats[id];
+      c.unread = 0; save();
+      $('#chatTitle').textContent = c.name;
+      $('#chatAvatar').src = c.avatar;
+      $('#chatStatus').textContent = 'متصل';
+      renderSidebar($('#search').value.trim());
+      renderMessages();
+      // mobile: hide sidebar
+      if (window.innerWidth <= 1024){
+        $('#backBtn').style.display='inline-grid';
+        document.querySelector('.app').classList.remove('show-sidebar');
+      }
+    }
+
+    function addMessage(chatId, msg){
+      const c = state.chats[chatId];
+      c.messages.push(msg);
+      save();
+      if (state.currentId === chatId) renderMessages();
+      renderSidebar($('#search').value.trim());
+      if (bc) bc.postMessage({type:'update', chatId});
+    }
+
+    // Simple bot auto-reply for demo
+    function botReply(chatId){
+      const c = state.chats[chatId];
+      typing(chatId, true);
+      setTimeout(()=>{
+        typing(chatId, false);
+        addMessage(chatId, {from: chatId, type:'text', text:'استلمت رسالتك ✅', ts: Date.now()});
+      }, 1200 + Math.random()*1000);
+    }
+
+    // Typing indicator
+    function typing(chatId, on){
+      const box = $('#messages');
+      if (state.currentId !== chatId) return;
+      if (on){
+        if ($('#typing')) return;
+        const b = document.createElement('div');
+        b.className = 'bubble from-them';
+        b.id = 'typing';
+        b.innerHTML = `<div class="typing"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>`;
+        box.appendChild(b); box.scrollTop = box.scrollHeight;
+      } else {
+        const t = $('#typing'); if (t) t.remove();
+      }
+    }
+
+    // Send text
+    function sendText(){
+      const ta = $('#composer');
+      const text = ta.value.trim();
+      if (!text || !state.currentId) return;
+      addMessage(state.currentId, {from:'me', type:'text', text, ts: Date.now()});
+      ta.value=''; resizeTextarea();
+      botReply(state.currentId);
+    }
+
+    // Attach files/images
+    function onFilesSelected(files){
+      if (!state.currentId) return;
+      for (const f of files){
+        const url = URL.createObjectURL(f);
+        const isImage = f.type.startsWith('image/');
+        addMessage(state.currentId, {
+          from:'me',
+          type: isImage ? 'image' : 'file',
+          fileName: f.name,
+          fileUrl: url,
+          ts: Date.now()
+        });
+      }
+      botReply(state.currentId);
+    }
+
+    // New chat modal (simple prompt)
+    function createChat(){
+      const name = prompt('اسم جهة الاتصال أو المجموعة:');
+      if (!name) return;
+      const id = slug(name);
+      if (state.chats[id]) return openChat(id);
+      state.chats[id] = { id, name, avatar:`https://i.pravatar.cc/80?u=${encodeURIComponent(name)}`, unread:0, messages:[] };
+      save(); renderSidebar(); openChat(id);
+    }
+
+    // Emoji picker
+    const emojis = "😀😁😂🤣😃😄😅😊🙂🙃😉😌😍🥰😘😗😙😚😋😛😝😜🤪🤗🤭🤫🤔🤨😐😑😶🙄😏😣😥😮🤐😯😪😫🥱😴😌😛😕😟😔😩😤😠😡🤬😳🥵🥶😱😨😰😥😓🤗🤔🤓🫡😎🤩🥳😇🤠🤡👋🤝👍👎👏🙌👐🤲🙏💪❤️🧡💛💚💙💜🤍🤎🖤💖💗💓💞💕💘💝💟✨🔥🎉✅❌❗❓⭐🌟🌙☀️☁️⛅🌧️⛈️🌈🍕🍔🍟🍩🍪🍫🍰🍎🍇🍉🍒🥑🥙🍗☕🍵🧃🥤🍺".split('');
+    function buildEmojiPicker(){
+      const wrap = $('#emojiPicker');
+      wrap.innerHTML = `<div class="emoji-grid">${emojis.map(e=>`<button class='icon-btn' style='border:none; background:transparent; font-size:22px'>${e}</button>`).join('')}</div>`;
+      wrap.querySelectorAll('button').forEach(btn=>{
+        btn.addEventListener('click', ()=>{
+          insertAtCursor($('#composer'), btn.textContent);
+        });
+      });
+    }
+
+    // Helpers
+    function slug(s){ return s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'-').replace(/(^-|-$)/g,'') || 'id'+Math.random().toString(36).slice(2,7); }
+    function escapeHtml(s){ return s.replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[m])); }
+    function linkify(s){ return s.replace(/(https?:\/\/[^\s]+)/g, '<a target="_blank" href="$1">$1</a>'); }
+    function insertAtCursor(el, txt){ const start = el.selectionStart, end = el.selectionEnd, v = el.value; el.value = v.slice(0,start)+txt+v.slice(end); el.selectionStart = el.selectionEnd = start + txt.length; el.dispatchEvent(new Event('input')); el.focus(); }
+
+    function resizeTextarea(){
+      const ta = $('#composer');
+      ta.style.height = '22px';
+      ta.style.height = Math.min(150, ta.scrollHeight) + 'px';
+    }
+
+    // Sync across tabs
+    if (bc){
+      bc.onmessage = (e)=>{
+        if (e.data?.type === 'update'){
+          // re-load from storage and render
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw){ try { const data = JSON.parse(raw); state.chats = data.chats||{}; } catch{} }
+          renderSidebar($('#search').value.trim());
+          if (state.currentId === e.data.chatId) renderMessages();
+        }
+      }
+    }
+
+    // Event bindings
+    $('#sendBtn').addEventListener('click', sendText);
+    $('#composer').addEventListener('keydown', (e)=>{
+      if (e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); sendText(); }
+    });
+    $('#composer').addEventListener('input', ()=>{ resizeTextarea(); if (state.currentId) typing(state.currentId, true); clearTimeout(state.typingTimers[state.currentId]); state.typingTimers[state.currentId] = setTimeout(()=>typing(state.currentId,false), 700); });
+    $('#attachBtn').addEventListener('click', ()=> $('#fileInput').click());
+    $('#fileInput').addEventListener('change', (e)=> onFilesSelected(e.target.files));
+    $('#emojiBtn').addEventListener('click', ()=> $('#emojiPicker').classList.toggle('open'));
+    $('#search').addEventListener('input', (e)=> renderSidebar(e.target.value));
+    $('#newChatBtn').addEventListener('click', createChat);
+    $('#toggleTheme').addEventListener('click', ()=> applyTheme(document.documentElement.classList.contains('light') ? 'dark' : 'light'));
+
+    // Back (mobile)
+    $('#backBtn').addEventListener('click', ()=>{
+      document.querySelector('.app').classList.add('show-sidebar');
+    });
+
+    // Export/Import
+    $('#exportBtn').addEventListener('click', ()=>{
+      const data = JSON.stringify({chats: state.chats}, null, 2);
+      const blob = new Blob([data], {type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = Object.assign(document.createElement('a'), {href:url, download:'chat-backup.json'});
+      document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    });
+    $('#importBtn').addEventListener('click', ()=> $('#importFile').click());
+    $('#importFile').addEventListener('change', async (e)=>{
+      const file = e.target.files[0]; if (!file) return;
+      try{
+        const text = await file.text();
+        const data = JSON.parse(text);
+        if (data && data.chats){ state.chats = data.chats; save(); renderSidebar(); if (Object.keys(state.chats).length){ openChat(Object.keys(state.chats)[0]); } }
+      } catch(err){ alert('ملف غير صالح'); }
+    });
+
+    // Init
+    loadTheme();
+    load();
+    renderSidebar();
+    buildEmojiPicker();
+    resizeTextarea();
+
+    // If a chat was open before, restore it
+    if (state.currentId && state.chats[state.currentId]) openChat(state.currentId);
+
+    // Click outside emoji picker to close
+    document.addEventListener('click', (e)=>{
+      if (!$('#emojiPicker').contains(e.target) && e.target !== $('#emojiBtn')){
+        $('#emojiPicker').classList.remove('open');
+      }
+    });
+  </script>
+</body>
+</html>
